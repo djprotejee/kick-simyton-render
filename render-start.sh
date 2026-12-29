@@ -12,7 +12,7 @@ if [[ -z ${DESKTOP_PASSWORD:-} || ${#DESKTOP_PASSWORD} -lt 16 ]]; then
 fi
 
 without_kick_credentials=(env -u KICK_CLIENT_ID -u KICK_CLIENT_SECRET)
-DESKTOP_PASSWORD_HASH="$(printf '%s' "$DESKTOP_PASSWORD" |
+DESKTOP_PASSWORD_HASH="$(printf '%s\n' "$DESKTOP_PASSWORD" |
     "${without_kick_credentials[@]}" -u DESKTOP_PASSWORD caddy hash-password)"
 unset DESKTOP_PASSWORD
 
