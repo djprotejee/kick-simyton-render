@@ -1,0 +1,30 @@
+{
+	admin off
+	auto_https off
+}
+
+:{$PORT:10000} {
+	header {
+		Referrer-Policy no-referrer
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+	}
+
+	handle /healthz {
+		header Cache-Control no-store
+		respond "ok" 200
+	}
+
+	handle {
+		basicauth {
+			viewer {$DESKTOP_PASSWORD_HASH}
+		}
+		@home path /
+		redir @home "/vnc.html?autoconnect=true&resize=scale&path=websockify"
+		reverse_proxy /websockify 127.0.0.1:6080 {
+			header_up -Authorization
+		}
+		root * /usr/share/novnc
+		file_server
+	}
+}
