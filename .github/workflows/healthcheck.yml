@@ -1,0 +1,25 @@
+name: Healthcheck
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-slim
+    timeout-minutes: 1
+
+    steps:
+      - name: HTTP GET /healthz
+        env:
+          HEALTHCHECK_URL: ${{ secrets.HEALTHCHECK_URL }}
+        run: |
+          curl -fsSL \
+            --connect-timeout 5 \
+            --max-time 15 \
+            --retry 2 \
+            --retry-delay 5 \
+            -o /dev/null \
+            -w "HTTP %{http_code} за %{time_total}s\n" \
+            "$HEALTHCHECK_URL"
