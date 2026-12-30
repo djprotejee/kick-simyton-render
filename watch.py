@@ -12,7 +12,7 @@ import time
 from http.client import HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.error import HTTPError
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 
 
@@ -31,6 +31,25 @@ def request_json(request):
     if not isinstance(payload, dict):
         raise ValueError("Очікувалася JSON-відповідь KICK.")
     return payload
+
+
+def describe_http_error(error):
+    endpoint = urlsplit(error.geturl() or "").path
+    operation = {
+        "/oauth/token": "OAuth /oauth/token",
+        "/public/v1/channels": "Channels /public/v1/channels",
+    }.get(endpoint, "невідомий маршрут")
+
+    if error.headers.get("cf-mitigated", "").strip().lower() == "challenge":
+        return f"{operation}, Cloudflare challenge"
+
+    media_type = error.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+    response_format = {
+        "application/json": "JSON",
+        "application/problem+json": "JSON",
+        "text/html": "HTML",
+    }.get(media_type, "інший формат відповіді")
+    return f"{operation}, {response_format}"
 
 
 class KickClient:
@@ -196,7 +215,12 @@ def watch(client, browser, stopped):
             retry_after = error.headers.get("Retry-After", "")
             if error.code in (429, 503) and retry_after.isdecimal():
                 delay = max(delay, int(retry_after))
-            logging.warning("KICK API: HTTP %s. Повтор через %s с.", error.code, delay)
+            logging.warning(
+                "KICK API: HTTP %s (%s). Повтор через %s с.",
+                error.code,
+                describe_http_error(error),
+                delay,
+            )
         except (OSError, HTTPException, ValueError) as error:
             logging.warning("Не вдалося оновити стан. Повтор через %s с. %s", delay, error)
         stopped.wait(delay)
